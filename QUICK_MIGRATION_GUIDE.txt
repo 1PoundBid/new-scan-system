@@ -1,0 +1,145 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    SCAN2TRAY DATABASE MIGRATION                              ║
+║                    Project: kavbqxtzynkzzpjpdnax                             ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+🎯 PROBLEM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+• Stripe webhook failing with: "foreign key constraint violation"
+• Database is completely empty (0 organizations, 0 users, 0 tables)
+• Need to run all 139 migration files
+
+🚀 SOLUTION (2 SIMPLE STEPS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: Open Supabase SQL Editor
+→ https://supabase.com/dashboard/project/kavbqxtzynkzzpjpdnax/sql/new
+
+STEP 2A: Run Complete Schema Migration
+→ File: supabase/migrations/20251120111737_20251120_create_full_schema_from_old_db.sql
+→ Size: 22,716 bytes (554 lines)
+→ Action:
+  1. Open the file in your code editor
+  2. Copy ALL contents (Ctrl+A, Ctrl+C)
+  3. Paste into Supabase SQL Editor
+  4. Click "RUN"
+  5. Wait 10-30 seconds for completion
+→ Result: Creates 32 tables with RLS policies
+
+STEP 2B: Run Essential Data Migration
+→ File: migration-export/03-essential-data.sql
+→ Size: 8,055 bytes (65 lines)
+→ Action:
+  1. Open the file in your code editor
+  2. Copy ALL contents (Ctrl+A, Ctrl+C)
+  3. Paste into Supabase SQL Editor
+  4. Click "RUN"
+  5. Wait 5-10 seconds for completion
+→ Result: Inserts subscription plans and configuration
+
+✅ VERIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Run this query in SQL Editor to verify success:
+
+  SELECT COUNT(*) as table_count
+  FROM information_schema.tables
+  WHERE table_schema = 'public';
+
+Expected result: 32+ tables
+
+  SELECT name, slug, price_monthly
+  FROM subscription_plans;
+
+Expected result: 2 rows (pro & lifetime plans)
+
+📊 WHAT GETS CREATED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Tables (32):
+  • organizations              • organization_members
+  • organization_subscriptions • subscription_plans
+  • orders                     • items
+  • boxes                      • scan_logs
+  • item_history               • warehouse_locations
+  • user_profiles              • user_preferences
+  • whatnot_messages           • whatnot_settings
+  • chatbot_knowledge_base     • broadcast_announcements
+  • stripe_invoices            • stripe_payment_methods
+  • subscription_events        • pdf_uploads
+  • product_listings           • buy_it_now_counters
+  • help_tips                  • barcode_configs
+  • (+ 8 more support tables)
+
+Data:
+  • 2 Subscription Plans (Pro $75/mo, Lifetime $450 one-time)
+  • 6 Chatbot Knowledge Base entries
+  • 3 Help Tips
+  • Default system settings
+
+Security:
+  • Row Level Security (RLS) enabled on all tables
+  • Multi-tenant isolation enforced
+  • Organization-scoped queries required
+
+🔧 AFTER MIGRATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. CREATE FIRST USER/ORGANIZATION
+   → Sign up via your app at /signup
+   → Organization auto-created by trigger
+   → This gives you an org_id to use
+
+2. FIX STRIPE SUBSCRIPTION
+   → Go to Stripe Dashboard → Subscriptions
+   → Find the failing subscription
+   → Update metadata.org_id with correct UUID from database
+   → OR delete if it's test data
+
+3. TEST WEBHOOK
+   → Updated webhook is ready in: supabase/functions/stripe-webhook/index.ts
+   → Now gracefully handles missing organizations
+   → Logs failures to subscription_events table
+
+4. VERIFY APP WORKS
+   → Login at /login
+   → Upload orders
+   → Scan items
+   → Check multi-tenant isolation
+
+⚠️  IMPORTANT NOTES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+• Run File 1 BEFORE File 2 (order matters!)
+• Copy ENTIRE file contents (don't truncate)
+• Wait for "Success" message before continuing
+• If you see "already exists" errors, it's safe to ignore
+• Build is passing: ✓ npm run build successful
+
+🆘 TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Error: "relation already exists"
+→ Safe to ignore (IF NOT EXISTS clauses handle this)
+
+Error: "permission denied"
+→ Ensure you're logged into correct Supabase project
+→ Check you have admin access
+
+Error: "syntax error"
+→ Ensure you copied the ENTIRE file
+→ Don't copy line numbers from editors
+
+Webhook still failing?
+→ Check org_id exists in organizations table
+→ Update Stripe subscription metadata
+→ Check subscription_events table for detailed logs
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TIME TO COMPLETE: 5-10 minutes
+DIFFICULTY: Easy (just copy & paste)
+RISK: Low (uses IF NOT EXISTS, won't break existing data)
+
+Ready? Go to the SQL Editor and run those 2 files!
+🚀 https://supabase.com/dashboard/project/kavbqxtzynkzzpjpdnax/sql/new

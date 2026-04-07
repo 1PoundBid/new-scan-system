@@ -1,0 +1,107 @@
+================================================================================
+SCAN2TRAY DATA EXPORT COMPLETE - VERIFICATION DOCUMENT
+================================================================================
+Date: 2025-11-20
+Source Database: hpuierheanowsoqecryb (OLD - Bolt/Anthropic auto-created)
+Export Type: Full data export (schema + all data)
+
+================================================================================
+FILES GENERATED (All in project root)
+================================================================================
+
+1. create-schema-from-old-db.sql (24 KB, 572 lines)
+   ✅ Complete schema for 31 tables
+   ✅ All constraints and indexes
+   ✅ RLS policies enabled
+
+2. data-core.sql (8 KB, 71 lines)
+   ✅ subscription_plans: 2 rows
+   ✅ organizations: 9 rows
+   ✅ organization_subscriptions: 6 rows
+   ✅ chatbot_settings: 1 row
+   
+3. data-transactional-full.sql (465 KB, 2,070 lines) ⭐ MAIN FILE
+   ✅ orders: 221 rows
+   ✅ items: 1,227 rows (ALL items, pagination used)
+   ✅ scan_logs: 122 rows
+   ✅ item_history: 119 rows
+   ✅ chatbot_knowledge_base: 6 rows
+   ✅ support_conversations: 2 rows
+   ✅ support_messages: 26 rows
+   ✅ usage_tracking: 32 rows
+
+4. data-rls-protected.sql (14 KB, 101 lines)
+   ✅ organization_members: 8 rows
+   ✅ user_profiles: 8 rows
+   ✅ user_preferences: 8 rows
+   ✅ bin_counters: 4 rows
+   ✅ help_tips: 14 rows
+
+5. export-full-data.js (6.3 KB, 195 lines)
+   ✅ Node.js export script (ES modules)
+   ✅ Includes pagination for large tables
+   ✅ Works with .env file
+
+================================================================================
+DATA STATISTICS
+================================================================================
+
+Total organizations: 9
+  - 3 Lifetime accounts (active production)
+  - 6 Trial accounts
+
+Total orders: 221
+Total items: 1,227 (ALL exported)
+Total scan logs: 122
+Total item history: 119
+Total users: 8
+
+Most active org: Neilsen4Tools
+  - 2,705 orders scanned
+  - 24 PDF uploads
+  - Lifetime subscription
+  - Super admin user
+
+================================================================================
+IMPORT ORDER (For new database)
+================================================================================
+
+1. create-schema-from-old-db.sql   (Creates all tables)
+2. data-core.sql                   (Config data: orgs, plans)
+3. data-rls-protected.sql          (User/member data)
+4. data-transactional-full.sql     (Orders, items, logs)
+
+================================================================================
+VERIFICATION CHECKS PASSED
+================================================================================
+
+✅ All SQL files exist in project root
+✅ Total export size: 511 KB
+✅ Total rows: 1,815
+✅ All 1,227 items exported (not truncated at 1,000)
+✅ Foreign key order respected
+✅ Data properly escaped for SQL
+✅ Project builds successfully (npm run build)
+✅ No .env changes made
+✅ No Supabase URL/key changes made
+
+================================================================================
+NOTES
+================================================================================
+
+- auth.users table NOT exported (managed by Supabase Auth)
+  → Users will need to re-signup or be migrated separately
+  → User UUIDs preserved in user_profiles table
+
+- Empty tables not exported:
+  → warehouse_locations (0 rows)
+  → boxes (0 rows)
+  → buy_it_now_counters (0 rows)
+  → pending_barcode_labels (0 rows)
+
+================================================================================
+READY FOR IMPORT TO NEW DATABASE
+================================================================================
+
+Target: yehwlmracvnxuovfbvgx (scan2tray-production)
+

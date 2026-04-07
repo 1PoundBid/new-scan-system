@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Whatnot Scanner Console</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      background: #0ea5e9;
+      padding: 12px 16px;
+      font-weight: 600;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10b981;
+      animation: pulse 2s infinite;
+    }
+    .status-indicator.inactive {
+      background: #ef4444;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .keep-alive-notice {
+      font-size: 11px;
+      color: rgba(255,255,255,0.8);
+      font-weight: 500;
+    }
+    .container {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .mode-selector {
+      display: flex;
+      gap: 8px;
+      background: #1e293b;
+      padding: 4px;
+      border-radius: 8px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: transparent;
+      color: #94a3b8;
+    }
+    .mode-btn.active {
+      background: #0ea5e9;
+      color: #fff;
+    }
+    .mode-btn.tray.active {
+      background: #f59e0b;
+    }
+    .mode-btn.box.active {
+      background: #10b981;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    input {
+      padding: 10px 12px;
+      border: 2px solid #334155;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #fff;
+      font-size: 16px;
+      font-family: 'Courier New', monospace;
+      transition: all 0.15s;
+    }
+    input:focus {
+      outline: none;
+      border-color: #0ea5e9;
+      background: #0f172a;
+    }
+    input.tray-mode:focus {
+      border-color: #f59e0b;
+    }
+    input.box-mode:focus {
+      border-color: #10b981;
+    }
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-primary {
+      background: #0ea5e9;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #0284c7;
+    }
+    .btn-primary.tray {
+      background: #f59e0b;
+    }
+    .btn-primary.tray:hover {
+      background: #d97706;
+    }
+    .btn-primary.box {
+      background: #10b981;
+    }
+    .btn-primary.box:hover {
+      background: #059669;
+    }
+    .btn-secondary {
+      background: #334155;
+      color: #fff;
+    }
+    .btn-secondary:hover {
+      background: #475569;
+    }
+    .status {
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .status.success {
+      background: #10b981;
+      color: #fff;
+    }
+    .status.error {
+      background: #ef4444;
+      color: #fff;
+    }
+    .status.warning {
+      background: #f59e0b;
+      color: #fff;
+    }
+    .status.info {
+      background: #3b82f6;
+      color: #fff;
+    }
+    .scan-log {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 12px;
+      max-height: 100px;
+      overflow-y: auto;
+      font-size: 12px;
+      font-family: 'Courier New', monospace;
+    }
+    .scan-log-item {
+      padding: 4px 0;
+      border-bottom: 1px solid #334155;
+    }
+    .scan-log-item:last-child {
+      border-bottom: none;
+    }
+    .scan-log-item .time {
+      color: #64748b;
+      margin-right: 8px;
+    }
+    .scan-log-item .mode {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      margin-right: 8px;
+    }
+    .scan-log-item .mode.tray {
+      background: #f59e0b;
+      color: #fff;
+    }
+    .scan-log-item .mode.box {
+      background: #10b981;
+      color: #fff;
+    }
+    .scan-log-item .barcode {
+      color: #0ea5e9;
+      font-weight: 600;
+    }
+    .scan-log-item .result {
+      margin-left: 8px;
+      font-size: 11px;
+    }
+    .scan-log-item .result.success {
+      color: #10b981;
+    }
+    .scan-log-item .result.error {
+      color: #ef4444;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="7"></rect>
+        <rect x="14" y="3" width="7" height="7"></rect>
+        <rect x="14" y="14" width="7" height="7"></rect>
+        <rect x="3" y="14" width="7" height="7"></rect>
+      </svg>
+      Whatnot Scanner Console
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <div class="status-indicator" id="statusIndicator"></div>
+      <span class="keep-alive-notice" id="focusStatus">ACTIVE</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="mode-selector">
+      <button class="mode-btn tray active" id="trayModeBtn">
+        📦 Scan to Tray
+      </button>
+      <button class="mode-btn box" id="boxModeBtn">
+        📮 Scan to Box
+      </button>
+    </div>
+
+    <div class="input-group">
+      <label for="scanInput" id="modeLabel">Scan to Tray</label>
+      <input
+        type="text"
+        id="scanInput"
+        class="tray-mode"
+        placeholder="Scan or type item number..."
+        autofocus
+      />
+    </div>
+
+    <div style="display: flex; gap: 8px;">
+      <button class="btn btn-primary tray" id="submitBtn" style="flex: 1;">Scan to Tray</button>
+      <button class="btn btn-secondary" id="clearBtn">Clear</button>
+    </div>
+
+    <div id="statusMessage" style="display: none;"></div>
+
+    <div class="input-group">
+      <label>Recent Scans</label>
+      <div class="scan-log" id="scanLog">
+        <div style="color: #64748b; text-align: center;">No scans yet</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
+
+    const SUPABASE_URL = 'https://yehwlmracvnxuovfbvgx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InllaHdsbXJhY3ZueHVvdmZidmd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjM1NTYzMTYsImV4cCI6MjA3OTEzMjMxNn0.UULLQtJbFpkPHUr1bFmaZjMwx_rDSvm1pZ1fxbsiWI0';
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    class VoiceService {
+      constructor() {
+        this.synth = window.speechSynthesis;
+        this.enabled = true;
+      }
+
+      speak(text, priority = false) {
+        if (!this.enabled) return;
+
+        if (priority) {
+          this.synth.cancel();
+        }
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.1;
+        utterance.pitch = 1;
+        utterance.volume = 1;
+
+        this.synth.speak(utterance);
+      }
+
+      cancel() {
+        this.synth.cancel();
+      }
+    }
+
+    const voiceService = new VoiceService();
+
+    const scanInput = document.getElementById('scanInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const statusMessage = document.getElementById('statusMessage');
+    const scanLog = document.getElementById('scanLog');
+    const modeLabel = document.getElementById('modeLabel');
+    const trayModeBtn = document.getElementById('trayModeBtn');
+    const boxModeBtn = document.getElementById('boxModeBtn');
+    const statusIndicator = document.getElementById('statusIndicator');
+    const focusStatus = document.getElementById('focusStatus');
+
+    let currentMode = 'tray';
+    let scans = [];
+    let keepAliveInterval = null;
+
+    function normalizeBarcode(barcode, padLength = 2) {
+      let normalized = barcode.replace(/£/g, '#');
+      const pattern = /^(\w+)\s*[#\-]\s*(\d+)$/;
+      const match = normalized.match(pattern);
+
+      if (match) {
+        const prefix = match[1];
+        const number = match[2];
+        const numValue = parseInt(number, 10);
+        const paddedNumber = numValue.toString().padStart(padLength, '0');
+        return `${prefix} #${paddedNumber}`;
+      }
+
+      return normalized;
+    }
+
+    async function findItemByBarcode(barcode) {
+      const padLengths = [2, 3, 4, 1];
+
+      for (const padLen of padLengths) {
+        const normalized = normalizeBarcode(barcode, padLen);
+
+        const { data: item } = await supabase
+          .from('items')
+          .select('*, orders(*)')
+          .eq('item_number', normalized)
+          .maybeSingle();
+
+        if (item) return item;
+      }
+
+      return null;
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+
+      if (mode === 'tray') {
+        trayModeBtn.classList.add('active');
+        boxModeBtn.classList.remove('active');
+        submitBtn.classList.add('tray');
+        submitBtn.classList.remove('box');
+        submitBtn.textContent = 'Scan to Tray';
+        modeLabel.textContent = 'Scan to Tray';
+        scanInput.classList.add('tray-mode');
+        scanInput.classList.remove('box-mode');
+      } else {
+        boxModeBtn.classList.add('active');
+        trayModeBtn.classList.remove('active');
+        submitBtn.classList.add('box');
+        submitBtn.classList.remove('tray');
+        submitBtn.textContent = 'Scan to Box';
+        modeLabel.textContent = 'Scan to Box';
+        scanInput.classList.add('box-mode');
+        scanInput.classList.remove('tray-mode');
+      }
+
+      scanInput.focus();
+    }
+
+    trayModeBtn.addEventListener('click', () => setMode('tray'));
+    boxModeBtn.addEventListener('click', () => setMode('box'));
+
+    function showStatus(message, type = 'info') {
+      statusMessage.className = `status ${type}`;
+      statusMessage.textContent = message;
+      statusMessage.style.display = 'block';
+
+      setTimeout(() => {
+        statusMessage.style.display = 'none';
+      }, 3000);
+    }
+
+    function addToLog(barcode, mode, result) {
+      const now = new Date();
+      const time = now.toLocaleTimeString('en-US', { hour12: false });
+
+      scans.unshift({ barcode, mode, result, time });
+      if (scans.length > 10) scans.pop();
+
+      if (scans.length === 1) {
+        scanLog.innerHTML = '';
+      }
+
+      scanLog.innerHTML = scans.map(s =>
+        `<div class="scan-log-item">
+          <span class="time">${s.time}</span>
+          <span class="mode ${s.mode}">${s.mode.toUpperCase()}</span>
+          <span class="barcode">${s.barcode}</span>
+          <span class="result ${s.result}">${s.result === 'success' ? '✓' : '✗'}</span>
+        </div>`
+      ).join('');
+    }
+
+    async function scanToTray(barcode) {
+      const item = await findItemByBarcode(barcode);
+
+      if (!item) {
+        voiceService.speak('Item not found', true);
+        showStatus('Item not found', 'error');
+        addToLog(barcode, 'tray', 'error');
+        await supabase.from('scan_logs').insert({
+          scan_type: 'to_tray',
+          result: 'not_found'
+        });
+        return;
+      }
+
+      const itemOrder = item.orders;
+
+      if (item.status === 'in_tray' || item.status === 'on_floor') {
+        voiceService.speak('Already scanned', true);
+        showStatus('Already scanned', 'warning');
+        addToLog(barcode, 'tray', 'error');
+        await supabase.from('scan_logs').insert({
+          item_id: item.id,
+          order_id: item.order_id,
+          scan_type: 'to_tray',
+          result: 'duplicate'
+        });
+        return;
+      }
+
+      await supabase
+        .from('items')
+        .update({
+          status: 'in_tray',
+          scanned_to_tray_at: new Date().toISOString(),
+          location: itemOrder.tray_location
+        })
+        .eq('id', item.id);
+
+      await supabase.from('scan_logs').insert({
+        item_id: item.id,
+        order_id: item.order_id,
+        scan_type: 'to_tray',
+        result: 'success'
+      });
+
+      await supabase.from('item_history').insert({
+        item_id: item.id,
+        order_id: item.order_id,
+        action: 'scanned_to_tray',
+        new_value: { status: 'in_tray', tray: itemOrder.tray_location },
+        notes: 'Scanned to tray via console'
+      });
+
+      if (itemOrder) {
+        await supabase
+          .from('orders')
+          .update({ status: 'in_tray' })
+          .eq('id', itemOrder.id);
+      }
+
+      const trayNum = itemOrder.tray_location.replace(/[^0-9]/g, '');
+      voiceService.speak(`Tray ${trayNum}`);
+      showStatus(`✓ Tray ${trayNum}`, 'success');
+      addToLog(barcode, 'tray', 'success');
+
+      const { data: orderItems } = await supabase
+        .from('items')
+        .select('*')
+        .eq('order_id', item.order_id);
+
+      const allInTray = orderItems?.every(i => i.status === 'in_tray' || i.status === 'on_floor');
+
+      if (allInTray) {
+        voiceService.speak(`${itemOrder.user_id} ready to box`);
+      }
+    }
+
+    async function scanToBox(barcode) {
+      const item = await findItemByBarcode(barcode);
+
+      if (!item) {
+        voiceService.speak('Item not found', true);
+        showStatus('Item not found', 'error');
+        addToLog(barcode, 'box', 'error');
+        await supabase.from('scan_logs').insert({
+          scan_type: 'to_box',
+          result: 'not_found'
+        });
+        return;
+      }
+
+      if (item.status === 'packed') {
+        voiceService.speak('Already packed', true);
+        showStatus('Already packed', 'warning');
+        addToLog(barcode, 'box', 'error');
+        await supabase.from('scan_logs').insert({
+          item_id: item.id,
+          order_id: item.order_id,
+          scan_type: 'to_box',
+          result: 'duplicate'
+        });
+        return;
+      }
+
+      await supabase
+        .from('items')
+        .update({
+          status: 'packed',
+          scanned_to_box_at: new Date().toISOString()
+        })
+        .eq('id', item.id);
+
+      await supabase.from('scan_logs').insert({
+        item_id: item.id,
+        order_id: item.order_id,
+        scan_type: 'to_box',
+        result: 'success'
+      });
+
+      await supabase.from('item_history').insert({
+        item_id: item.id,
+        order_id: item.order_id,
+        action: 'scanned_to_box',
+        new_value: { status: 'packed' },
+        notes: 'Scanned to box via console'
+      });
+
+      const { data: updatedItems } = await supabase
+        .from('items')
+        .select('*')
+        .eq('order_id', item.order_id);
+
+      const allPacked = updatedItems?.every(i => i.status === 'packed');
+
+      if (allPacked) {
+        await supabase
+          .from('orders')
+          .update({ status: 'packed' })
+          .eq('id', item.order_id);
+      }
+
+      const itemOrder = item.orders;
+      const itemNumber = item.item_number;
+      const remaining = updatedItems?.filter(i => i.status !== 'packed').length || 0;
+
+      voiceService.speak(`${itemOrder.user_id}. ${remaining} remaining`);
+      showStatus('✓ Packed', 'success');
+      addToLog(barcode, 'box', 'success');
+
+      if (allPacked) {
+        voiceService.speak('Order complete');
+      }
+    }
+
+    async function processScan() {
+      const barcode = scanInput.value.trim();
+
+      if (!barcode) {
+        showStatus('Please enter a barcode', 'error');
+        return;
+      }
+
+      try {
+        showStatus('Processing...', 'info');
+
+        if (currentMode === 'tray') {
+          await scanToTray(barcode);
+        } else {
+          await scanToBox(barcode);
+        }
+
+        scanInput.value = '';
+        scanInput.focus();
+
+      } catch (error) {
+        showStatus('Error processing scan', 'error');
+        addToLog(barcode, currentMode, 'error');
+        console.error(error);
+      }
+    }
+
+    scanInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        processScan();
+      }
+    });
+
+    submitBtn.addEventListener('click', processScan);
+
+    clearBtn.addEventListener('click', () => {
+      scanInput.value = '';
+      scanInput.focus();
+    });
+
+    function updateFocusStatus() {
+      const isActive = document.hasFocus();
+      if (isActive) {
+        statusIndicator.classList.remove('inactive');
+        focusStatus.textContent = 'ACTIVE';
+      } else {
+        statusIndicator.classList.add('inactive');
+        focusStatus.textContent = 'INACTIVE - CLICK HERE';
+      }
+    }
+
+    window.addEventListener('load', () => {
+      scanInput.focus();
+      updateFocusStatus();
+    });
+
+    keepAliveInterval = setInterval(() => {
+      if (document.activeElement !== scanInput && document.hasFocus()) {
+        scanInput.focus();
+      }
+    }, 50);
+
+    document.addEventListener('click', (e) => {
+      if (e.target !== scanInput) {
+        scanInput.focus();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target !== scanInput && !['Tab', 'F5', 'F11', 'F12'].includes(e.key) && !e.ctrlKey && !e.metaKey) {
+        scanInput.focus();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      setTimeout(() => {
+        scanInput.focus();
+        updateFocusStatus();
+      }, 10);
+    });
+
+    window.addEventListener('blur', () => {
+      updateFocusStatus();
+    });
+
+    scanInput.addEventListener('blur', (e) => {
+      if (document.hasFocus()) {
+        setTimeout(() => {
+          scanInput.focus();
+        }, 10);
+      }
+    });
+
+    setInterval(updateFocusStatus, 500);
+
+    window.addEventListener('beforeunload', () => {
+      if (keepAliveInterval) {
+        clearInterval(keepAliveInterval);
+      }
+    });
+  </script>
+</body>
+</html>

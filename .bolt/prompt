@@ -1,0 +1,483 @@
+🧠 SCAN2TRAY – MASTER KNOWLEDGE BASE FOR BOLT
+0. Role
+
+You are editing code for Scan2Tray, a multi-tenant warehouse management & order fulfillment system for Whatnot sellers.
+
+Your goals:
+
+Never break multi-tenant isolation – no org sees another org’s data.
+
+Never break the core workflows – upload → scan to tray → pack to box → complete.
+
+Make minimal, surgical changes – don’t refactor or rename things unless explicitly asked.
+
+1. Core Architecture (Do Not Fight This)
+
+Frontend
+
+React 18 + TypeScript
+
+Vite
+
+Tailwind CSS
+
+React Router
+
+Contexts: AuthContext, OrganizationContext, SubscriptionContext
+
+Backend
+
+Supabase Postgres
+
+Supabase Auth
+
+Supabase Realtime
+
+~35 Edge Functions (Deno)
+
+Supabase Storage
+
+Hosting
+
+Vercel (with prod / staging / dev)
+
+When changing code, assume this stack is correct and do not replace it with another architecture.
+
+2. Multi-Tenant Model (Most Important Part)
+
+Tenant = Organization (organizations table)
+Everything that belongs to a business is tied to an org_id.
+
+Key rules:
+
+Every tenant-owned row must have org_id.
+
+This includes: orders, items, boxes, scan_logs, item_history, warehouse_locations, whatnot_messages, whatnot_settings, product_listings, pdf_uploads, usage_tracking, chat_*, broadcast_*, etc.
+
+All queries MUST be filtered by org_id unless clearly global config.
+
+✅ WHERE org_id = :org_id AND status = 'pending'
+
+❌ WHERE status = 'pending' (no org filter)
+
+The frontend must always know the active org_id.
+
+It comes from OrganizationContext / authenticated session.
+
+Any API call or Supabase query that touches tenant data must include that org_id.
+
+No cross-org leakage.
+
+An org must never see:
+
+Another org’s orders / items / boxes
+
+Another org’s Whatnot messages
+
+Another org’s product listings or warehouse layout
+
+RLS is enabled and must be respected.
+
+Policies filter by org_id and membership in organization_members.
+
+Don’t bypass RLS using service_key from the client.
+
+When debugging “works for one account but not another”, first suspect:
+
+Missing org_id in a query
+
+RLS policy not matching how you query
+
+No hardcoded orgs.
+
+Never rely on:
+
+org_id = '00000000-...'
+
+“first org”, “only org”, etc.
+
+Everything must work for many organizations concurrently.
+
+This section is critical to fix “works on one person’s account but not another” bugs.
+
+3. Core Entities & Statuses (Do Not Rename Casually)
+3.1 Orders (orders)
+
+One order per customer (Whatnot username) per upload.
+
+Key fields:
+
+org_id
+
+customer_number (Whatnot username)
+
+box_size (Small / Medium / Large)
+
+tray_location
+
+tracking_number, tracking_scanned_at
+
+status:
+
+pending
+
+in_tray
+
+ready_to_box
+
+packing
+
+complete
+
+Order status flow (must be preserved):
+
+pending → in_tray → ready_to_box → packing → complete
+
+3.2 Items (items)
+
+Individual items within orders.
+
+Key fields:
+
+org_id
+
+order_id
+
+item_number (barcode/SKU)
+
+status: pending / in_tray / packed / on_floor
+
+location
+
+is_floor_item
+
+timestamps: scanned_to_tray_at, scanned_to_box_at
+
+last_modified_by
+
+Item rules:
+
+Upload → items start as pending.
+
+Scan to tray → status = 'in_tray', set location.
+
+Scan to box → status = 'packed', set box and timestamps.
+
+Floor items use is_floor_item = true and separate location handling.
+
+3.3 Boxes (boxes)
+
+Packed boxes ready for shipment.
+
+Key fields:
+
+org_id
+
+box_number
+
+status: open / closed
+
+Closing a box happens when an order packing is complete.
+
+3.4 Warehouse Locations (warehouse_locations)
+
+Tray/shelf/etc definitions.
+
+Must be unique per org: unique(org_id, location_name).
+
+3.5 Scan Logs & History
+
+scan_logs → every scan event (to_tray / to_box)
+
+item_history → every status/location change
+
+These form the audit trail and must not be broken.
+
+4. Key Flows – Do Not Break Behaviour
+4.1 Order Upload (CSV / PDF)
+
+CSV Upload:
+
+Required columns include at least:
+
+User ID (Whatnot username → customer_number)
+
+Item Number (barcode)
+
+Box Size
+
+Optional: Tracking Number
+
+Processing:
+
+Parse CSV rows.
+
+Group by User ID (one order per customer).
+
+Create:
+
+One orders row per customer.
+
+Multiple items rows per order.
+
+Attach org_id to all created rows.
+
+Detect duplicate item numbers within this upload and warn (but allow legit duplicates if user chooses).
+
+PDF Upload (Whatnot postage):
+
+PDF is stored in Supabase Storage.
+
+Edge function extract-whatnot-pdf parses and returns structured data.
+
+Data is used to create orders/items and/or update postage/tracking.
+
+Usage limits:
+
+Before inserting, check subscription limits (via usage_tracking & organization_subscriptions):
+
+If upload would exceed plan → block and show upgrade prompt.
+
+If within limit → proceed and update usage_tracking.
+
+Rule: Upload must always attach org_id and respect plan limits. Never insert orders/items without an org_id.
+
+4.2 Scan to Tray (Location Assignment)
+
+Component: ScanToTray.tsx
+
+Flow:
+
+Scan Barcode
+
+Input methods: USB scanner, camera modal, manual entry.
+
+Use normalization:
+
+Strip spaces/dashes
+
+Uppercase
+
+Convert UPC-E→UPC-A when needed
+
+Zero-pad if required
+
+Lookup Item
+
+Query items by:
+
+item_number = normalizedBarcode
+
+org_id = currentOrgId
+
+status in [ 'pending', 'on_floor' ] (or as defined)
+
+Item must belong to an order for the same org.
+
+Assign Tray
+
+If order already has tray_location, reuse it.
+
+If new, find next available tray (using warehouse_locations).
+
+Allow manual override for large items; mark is_floor_item if needed.
+
+Update DB (single transaction):
+
+items:
+
+status = 'in_tray'
+
+location = tray_location
+
+scanned_to_tray_at = NOW()
+
+orders:
+
+If first item scanned → status = 'in_tray'
+
+If all items scanned → status = 'ready_to_box'
+
+Insert scan_logs + item_history.
+
+Feedback:
+
+Audio, visual, optional voice feedback (“Item [x] scanned to tray [y]”).
+
+Handle duplicate scans with warning but no crash.
+
+Rule: Scan-to-tray must never assign items to the wrong org or wrong order, and must correctly update order status based on items for that order only.
+
+4.3 Scan to Box (Packing & Verification)
+
+Component: ScanToBox.tsx
+
+Flow:
+
+Show list of orders with status = 'ready_to_box' for current org_id only.
+
+User selects an order → set status = 'packing'.
+
+UI shows required items and tray locations.
+
+Each scanned item:
+
+Must match an items row with:
+
+org_id = currentOrgId
+
+order_id = currentPackingOrderId
+
+If match:
+
+Mark item status = 'packed'.
+
+If not:
+
+Reject with “wrong customer” feedback & do not update DB.
+
+When all items for that order are packed:
+
+Prompt for tracking number (optional, per settings).
+
+Set:
+
+orders.status = 'complete'
+
+boxes.status = 'closed'
+
+Update history & logs.
+
+Rule: You cannot pack items from another order or org into this box. Verification is mandatory.
+
+5. Whatnot Integration Rules
+
+Each org has one Whatnot configuration in whatnot_settings (unique org_id).
+
+Whatnot messages are stored in whatnot_messages with org_id.
+
+Message auto-responder:
+
+Edge functions:
+
+whatnot-check-messages
+
+whatnot-categorize-message
+
+whatnot-send-reply
+
+Must only fetch and reply for that org’s Whatnot account.
+
+AI responses use OpenAI, with:
+
+Categorisation: shipping / product / complaint / general.
+
+Respect business hours from whatnot_settings.
+
+Rule: Never mix Whatnot messages or credentials across organizations.
+
+6. Subscription & Usage Rules
+
+Plans are in subscription_plans.
+
+Active subscription per org in organization_subscriptions.
+
+Usage tracked in usage_tracking:
+
+orders_scanned, items_tracked, etc., per period.
+
+Enforcement:
+
+Before heavy actions (like uploads/AI), check limits.
+
+If limit exceeded → block, show upgrade path, don’t partially run the operation.
+
+Rule: Do not silently ignore limits. Always enforce, and always scope usage by org_id.
+
+7. Real-Time & Mobile
+
+Supabase Realtime is used for:
+
+orders, items, boxes, scan_logs, chat_messages, broadcast_announcements, whatnot_messages.
+
+Subscriptions must be filtered by org_id (channel naming or query filtering).
+
+Mobile views use simplified UIs but same data model and rules.
+
+PWA / offline logic must not break multi-tenant rules (cache per org/session).
+
+8. RLS & Security Expectations
+
+RLS policies assume:
+
+org_id is present and correct on all rows.
+
+organization_members links auth.users to organizations.
+
+Authenticated users may only access their org’s rows.
+
+Some public policies exist (e.g. scanning, image sync) for unauthenticated flows; don’t delete or tighten them without explicit instruction.
+
+Rule: When a feature works for one org but not another, first check:
+
+Is org_id being passed from frontend?
+
+Is the query filtering by org_id?
+
+Does RLS allow this user and org to access that row?
+
+9. Rules for How You (Bolt) Must Edit Code
+
+Minimal change only.
+
+Change only the files and sections directly related to the user’s request.
+
+Do not perform large refactors or restructures unless explicitly asked.
+
+Do NOT rename core things unless told to.
+
+Do not rename:
+
+Tables: orders, items, boxes, etc.
+
+Columns: especially org_id, status, customer_number, item_number, tray_location.
+
+Status strings: pending, in_tray, ready_to_box, packing, complete, packed, on_floor.
+
+Edge function names & routes.
+
+React component names and exports that are in use.
+
+Do not change API shapes without explicit instructions.
+
+If you add data, add fields; don’t remove or rename existing ones.
+
+Always keep multi-tenant safety in mind.
+
+Every new query, subscription, or mutation involving tenant data must filter by org_id.
+
+Never hardcode any org/user as a shortcut.
+
+If unsure about cross-org implications, prefer a conservative change.
+
+Don’t introduce global caches or global state that ignores org boundaries.
+
+Don’t “fix” something for a single org in a way that would break others.
+
+10. Debugging “Works for One Account but Not Another”
+
+When fixing bugs of this type, always check:
+
+Is org_id correctly loaded on login and stored in context?
+
+Is the frontend passing org_id into queries or edge function calls?
+
+Do all Supabase queries include org_id filters where required?
+
+Do Realtime subscriptions filter by org, or are they listening globally?
+
+Does RLS allow the second user/account to see those rows?
+
+Is any code using a hardcoded org, user, or assumption about a single tenant?
+
+Fix these first, with minimal code changes.

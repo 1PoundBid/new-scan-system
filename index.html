@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/cdcaa044-9f49-4351-b1c0-e89676b9545e.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta name="theme-color" content="#2563eb" />
+    <meta name="description" content="AI-powered inventory management and order processing system for e-commerce sellers" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/cdcaa044-9f49-4351-b1c0-e89676b9545e.png" />
+    <title>Scan2Tray - Warehouse Management</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then((registration) => {
+            console.log('Service Worker registered:', registration);
+          }).catch((error) => {
+            console.log('Service Worker registration failed:', error);
+          });
+        });
+      }
+    </script>
+  </body>
+</html>

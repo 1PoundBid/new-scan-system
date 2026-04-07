@@ -1,0 +1,31 @@
+{
+  "name": "Scan2Tray - Warehouse Management",
+  "short_name": "Scan2Tray",
+  "description": "AI-powered inventory management and order processing system",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/cdcaa044-9f49-4351-b1c0-e89676b9545e.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/cdcaa044-9f49-4351-b1c0-e89676b9545e.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity", "utilities"],
+  "screenshots": [],
+  "related_applications": [],
+  "prefer_related_applications": false,
+  "scope": "/",
+  "dir": "ltr",
+  "lang": "en-US"
+}
